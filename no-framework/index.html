@@ -54,7 +54,8 @@
   .stat + .muted { font-size: 20px; margin-top: 6px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
   table { border-collapse: collapse; width: 100%; }
-  table.skills td { font-size: 17px; padding-top: 5px; padding-bottom: 5px; }
+  table.skills td { font-size: 17px; padding-top: 8px; padding-bottom: 8px; }
+  table.skills td.mono { font-size: 14px; line-height: 1.5; }
   td, th { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--hairline); font-size: 20px; vertical-align: top; }
   th { font-family: var(--font-family-mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
   .section { justify-content: center; background: var(--ink); color: var(--paper); }
@@ -238,17 +239,14 @@
   <h2>Little manuals it reads only when needed</h2>
   <p>A skill is a folder of instructions the agent loads only when the task matches, so it doesn't clog up the context. Skills come bundled in plugins, installed with <code>/plugin</code>.</p>
   <table class="skills">
-    <tr><th>Plugin</th><th>Skill</th><th>What it makes the agent do</th></tr>
-    <tr><td rowspan="6"><strong>superpowers</strong><br><span class="muted" style="font-size:15px">Jesse Vincent's process pack</span></td><td class="mono">brainstorming</td><td>Ask me one question at a time, play it back, lay out options, then write a design</td></tr>
-    <tr><td class="mono">writing-plans</td><td>Chop the design into small tasks, each with its tests</td></tr>
-    <tr><td class="mono">subagent-driven-development</td><td>One fresh agent per task, with others reviewing it</td></tr>
-    <tr><td class="mono">test-driven-development</td><td>Red, green, refactor. No code before a failing test</td></tr>
-    <tr><td class="mono">systematic-debugging</td><td>Find the root cause before suggesting a fix</td></tr>
-    <tr><td class="mono">verification-before-completion</td><td>Actually run the check before saying "done"</td></tr>
-    <tr><td><strong>humanizer</strong></td><td class="mono">humanizer</td><td>Take the AI tells out of prose (this deck went through it)</td></tr>
-    <tr><td><strong>mine</strong><br><span class="muted" style="font-size:15px">in the repo</span></td><td class="mono">layered-diagram</td><td>Draw the architecture diagrams the way I like them</td></tr>
+    <tr><th>Plugin</th><th>Skills I lean on</th><th>What it's for</th></tr>
+    <tr><td><strong>superpowers</strong><br><span class="muted" style="font-size:14px">Jesse Vincent</span></td><td class="mono"><span style="white-space:nowrap">brainstorming</span>, <span style="white-space:nowrap">writing-plans</span>, <span style="white-space:nowrap">subagent-driven-development</span>, <span style="white-space:nowrap">test-driven-development</span>, <span style="white-space:nowrap">systematic-debugging</span>, <span style="white-space:nowrap">verification-before-completion</span></td><td>The whole process: talk it through, plan it, build it test-first, and prove it before saying "done"</td></tr>
+    <tr><td><strong>Matt Pocock's skills</strong></td><td class="mono"><span style="white-space:nowrap">domain-modeling</span>, <span style="white-space:nowrap">writing-for-agents</span></td><td>Keeps the glossary and ADRs sharp, and CLAUDE.md written so an agent can actually use it</td></tr>
+    <tr><td><strong>ponytail</strong></td><td class="mono"><span style="white-space:nowrap">ponytail</span>, <span style="white-space:nowrap">ponytail-audit</span></td><td>On in every session: the smallest change that works. The audit hunts for bugs and bloat</td></tr>
+    <tr><td><strong>humanizer</strong></td><td class="mono"><span style="white-space:nowrap">humanizer</span></td><td>Takes the AI tells out of prose (this deck went through it)</td></tr>
+    <tr><td><strong>mine</strong><br><span class="muted" style="font-size:14px">in the repo</span></td><td class="mono"><span style="white-space:nowrap">layered-diagram</span></td><td>Draws the architecture diagrams the way I like them</td></tr>
   </table>
-  <aside class="notes">Superpowers does most of the heavy lifting: it's the process, from brainstorm to plan to test-first to "prove it before you say it's done". Humanizer is why these slides don't read like a press release. The last one is mine, a project skill in .claude/skills, checked into the repo so every agent gets it. I've got a few more installed too, like ponytail, which nags the agent to make the smallest change that works, and Matt Pocock's skills. The model follows skills pretty well, but they're still suggestions. For anything that has to happen, you want hooks, which is part 3.</aside>
+  <aside class="notes">Superpowers does most of the heavy lifting. Brainstorming asks me one question at a time and won't build anything until I've approved a design; TDD means no code before a failing test; verification means it has to run the check before it's allowed to say "done". Ponytail is the lazy senior dev on my shoulder: it gets switched on at the start of every session and keeps pushing for the smallest change. On 24 November I ran a docs audit with Matt Pocock's writing-for-agents and domain-modeling skills plus ponytail-audit, five readers in parallel. Humanizer is why these slides don't read like a press release. The last one is mine, a project skill in .claude/skills, checked into the repo so every agent gets it. The model follows skills pretty well, but they're still suggestions. For anything that has to happen, you want hooks, which is part 3.</aside>
 </section>
 
 <!-- 12 Cookbook example -->
