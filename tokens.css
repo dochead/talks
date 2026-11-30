@@ -1,0 +1,251 @@
+/*
+ * The Podmaxxer design tokens: the one place every design value is defined (epic pod-5o9,
+ * docs/briefs/2026-11-12-epic-ui-pass.md, "Design system"). This is the only file allowed a
+ * colour literal; `bun run lint` and eslint/design-tokens.test.mjs fail on one anywhere else.
+ *
+ * Tier 1, primitives: the raw palettes. Each colour is one name with its light and dark value,
+ *   written with CSS light-dark(), so the theme is whatever `color-scheme` applies: the system
+ *   by default, or the masthead toggle (next-themes sets it on <html>).
+ * Tier 2, semantic: what a value is for (--surface, --text, --action, ...). The shadcn
+ *   variables are mapped onto these, so stock components follow the theme.
+ * Tier 3, Tailwind: the semantic tier exposed through @theme (bg-surface-raised, text-action,
+ *   border-rule, bg-palette-3). Tailwind's default palette is removed, so bg-red-500 is not a
+ *   class.
+ *
+ * Names follow the W3C Design Tokens Community Group conventions (group-then-variant,
+ * kebab-case). CSS is the source of truth; no build step.
+ */
+
+/* ── Tier 1: primitives ─────────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: light dark;
+
+  /* Paper and ink (owner, 2026-11-14): an off-white ground above 95% lightness, never pure
+     white; ink tinted with the brand violet, never pure black. Every text pair passes WCAG AA in
+     both themes: web/eslint/contrast.test.mjs computes it. */
+  --paper: light-dark(#f7f6fa, #15121c); /* the ground */
+  --paper-raised: light-dark(#fdfcfe, #1d1926); /* boxes, the reading sheet */
+  --paper-sunk: light-dark(#f1eff7, #262130); /* wells, the active facet fill, box headers */
+  --ink: light-dark(#231c35, #ece8f5);
+  --ink-soft: light-dark(#5a5370, #b1aac4);
+  --hairline: light-dark(#dcd8e6, #383145);
+  /* A control's boundary: 3:1 or better on every paper, both themes (WCAG 1.4.11, D36) */
+  --hairline-strong: light-dark(#867f99, #7b7390);
+  /* A faded row (an ad, a deleted or not downloaded episode, a read item in All): its own wash
+     and a lighter ink that still reads at 4.5:1; never opacity, never on its controls (D73). */
+  --paper-faded: light-dark(#f3f2f5, #221e2b);
+  --ink-faded: light-dark(#6c6782, #958fa6);
+
+  /* The one red ("act here") and the green */
+  --red: light-dark(#c2362b, #e2584a);
+  --red-ink: light-dark(#a52a20, #f0826f); /* red used as text */
+  --red-wash: light-dark(#f6dcd4, #3e1e19);
+  --on-red: light-dark(#fff8f2, #15121c);
+  --green: light-dark(#2f6b45, #7cbf8f);
+  --on-green: light-dark(#fbf9fd, #15121c);
+
+  /* Status pills (pastel ground, dark ink) */
+  --pill-yellow: light-dark(#f7ebc0, #3c3218);
+  --pill-yellow-ink: light-dark(#7a5b08, #e8c96c);
+  --pill-green: light-dark(#d8ead7, #1f3a24);
+  --pill-green-ink: light-dark(#2c5e31, #9ed3a5);
+  --pill-red: light-dark(#f5d3d0, #43201c);
+  --pill-red-ink: light-dark(#8f2a22, #f2a198);
+
+  /* The categorical palette for shows and subject groups. Data stores the key (1-8), never a
+     colour; src/design/palette.ts maps a key to its variable. Text on a palette colour uses
+     --on-palette (4.5:1 or better for every key, both themes). */
+  --palette-1: light-dark(#5d45a0, #a996e6); /* violet */
+  --palette-2: light-dark(#9c6318, #e0a24a); /* saffron */
+  --palette-3: light-dark(#1f6f6b, #5fb3ab); /* teal */
+  --palette-4: light-dark(#33508f, #8ca2e0); /* indigo */
+  --palette-5: light-dark(#5f6a24, #a8b562); /* olive */
+  --palette-6: light-dark(#7a3b69, #c784b4); /* plum */
+  --palette-7: light-dark(#4c6273, #93aabb); /* slate */
+  --palette-8: light-dark(#b4552d, #e38a5f); /* terracotta */
+  --magenta: light-dark(#c4006a, #ff5aa8); /* breakout: the Insights interludes only */
+  --on-palette: light-dark(#fff8f0, #15121c);
+
+  /* The Insights showpieces (pod-no7.6), each its own scheme, used nowhere else. The river of
+     subjects: a sunset ramp, amber to raspberry (bands are mixed between the two ends). */
+  --river-from: light-dark(#b87400, #f4b740);
+  --river-to: light-dark(#a3245a, #d9548f);
+  --river-other: light-dark(#8c7f70, #8a7b6a);
+  --river-ink: light-dark(#94500a, #f0a640); /* its kicker, rule and highlighted words */
+  /* Where the money flows: teal to cyan. */
+  --flow-from: light-dark(#0f6e78, #3fb6c0);
+  --flow-to: light-dark(#1b819b, #86dcef);
+  --flow-ink: light-dark(#0b5d66, #6fd3df);
+  /* The constellation of techniques: a night sky in both themes, a gold for this week's. */
+  --sky-ground: light-dark(#16213f, #0b1022);
+  --sky-star: light-dark(#eef2ff, #e6ecff);
+  --sky-line: light-dark(#52628f, #46527c);
+  --sky-faint: light-dark(#a9b4d6, #a3aed0); /* labels on the sky */
+  --sky-warn: light-dark(#ffa38f, #ffa38f);
+  --sky-mixed: light-dark(#bba8ff, #bba8ff);
+  --sky-gold: light-dark(#f5c451, #f5c451);
+  --sky-ink: light-dark(#26408f, #9fb6ff); /* its kicker, rule and highlighted words */
+
+  /* A dim layer behind sheets and dialogs */
+  --scrim-base: light-dark(#231c35, #0b0910);
+
+  /* Type */
+  --font-family-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+  --font-family-ui: 'Noto Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-family-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --font-size-label: 0.72rem; /* tracked mono labels, navigation */
+  --font-size-page-title: 2.25rem;
+  --letter-spacing-label: 0.16em;
+
+  /* Shape */
+  --rule-width: 1px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+/* The toggle wins over the system in both directions. */
+:root.light {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
+/* ── Tier 2: semantic ───────────────────────────────────────────────────────────────── */
+:root {
+  --surface: var(--paper);
+  --surface-raised: var(--paper-raised);
+  --surface-sunk: var(--paper-sunk);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --surface-faded: var(--paper-faded);
+  --text-faded: var(--ink-faded);
+  --rule: var(--hairline); /* dividers */
+  --rule-strong: var(--hairline-strong); /* form fields, checkboxes: anything you operate */
+  --action: var(--red); /* the main button, where you are, set filters */
+  --action-ink: var(--red-ink); /* timestamps, links in red */
+  --action-wash: var(--red-wash);
+  --on-action: var(--on-red);
+  /* The brief's green "accent" (kickers, progress, the active facet). shadcn already owns
+     --accent (its hover fill), so the green is --emphasis. */
+  --emphasis: var(--green);
+  --breakout: var(--magenta); /* one eye-catching accent outside the palette (Insights) */
+  --on-emphasis: var(--on-green);
+  --status-ok: var(--pill-green);
+  --status-ok-ink: var(--pill-green-ink);
+  --status-warn: var(--pill-yellow);
+  --status-warn-ink: var(--pill-yellow-ink);
+  --status-bad: var(--pill-red);
+  --status-bad-ink: var(--pill-red-ink);
+  --focus-ring: var(--red);
+  --scrim: color-mix(in oklab, var(--scrim-base) 50%, transparent);
+
+  /* Native checkboxes, radios, sliders and date pickers in the theme, not system blue (D37) */
+  accent-color: var(--action);
+
+  /* shadcn/ui variables, mapped onto the semantic tier */
+  --radius: 0;
+  --background: var(--surface);
+  --foreground: var(--text);
+  --card: var(--surface-raised);
+  --card-foreground: var(--text);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--text);
+  --primary: var(--action);
+  --primary-foreground: var(--on-action);
+  --secondary: var(--surface-sunk);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-sunk);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--surface-sunk);
+  --accent-foreground: var(--text);
+  --destructive: var(--action);
+  --border: var(--rule);
+  --input: var(--rule-strong);
+  --ring: var(--focus-ring);
+  --chart-1: var(--palette-1);
+  --chart-2: var(--palette-3);
+  --chart-3: var(--palette-4);
+  --chart-4: var(--palette-2);
+  --chart-5: var(--palette-6);
+}
+
+/* ── Tier 3: Tailwind theme ─────────────────────────────────────────────────────────── */
+@theme inline {
+  /* No default palette: colours come only from the tokens above. */
+  --color-*: initial;
+
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-surface-faded: var(--surface-faded);
+  --color-text-faded: var(--text-faded);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-action-wash: var(--action-wash);
+  --color-on-action: var(--on-action);
+  --color-emphasis: var(--emphasis);
+  --color-breakout: var(--breakout);
+  --color-on-emphasis: var(--on-emphasis);
+  --color-status-ok: var(--status-ok);
+  --color-status-ok-ink: var(--status-ok-ink);
+  --color-status-warn: var(--status-warn);
+  --color-status-warn-ink: var(--status-warn-ink);
+  --color-status-bad: var(--status-bad);
+  --color-status-bad-ink: var(--status-bad-ink);
+  --color-scrim: var(--scrim);
+  --color-palette-1: var(--palette-1);
+  --color-palette-2: var(--palette-2);
+  --color-palette-3: var(--palette-3);
+  --color-palette-4: var(--palette-4);
+  --color-palette-5: var(--palette-5);
+  --color-palette-6: var(--palette-6);
+  --color-palette-7: var(--palette-7);
+  --color-palette-8: var(--palette-8);
+  --color-on-palette: var(--on-palette);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --font-sans: var(--font-family-ui);
+  --font-serif: var(--font-family-display);
+  --font-mono: var(--font-family-mono);
+  --text-label: var(--font-size-label);
+  --text-page-title: var(--font-size-page-title);
+  --tracking-label: var(--letter-spacing-label);
+
+  /* Sharp corners everywhere; rounded-full (dots) stays round. */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+}

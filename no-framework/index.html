@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>No framework: building Podmaxxer with agents</title>
+<!-- The app's own design tokens: this deck holds no colour literal either. -->
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Noto+Sans:wght@400;500;600&display=swap" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  /* The app loads self-hosted fonts under these names; here they come from Google Fonts. */
+  :root {
+    --font-family-display: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+    --font-family-ui: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+    --s: 1;
+  }
+  html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--font-family-ui); }
+  body { overflow: hidden; }
+  .slide {
+    position: fixed; left: 50%; top: 50%; width: 1280px; height: 720px; box-sizing: border-box;
+    transform: translate(-50%, -50%) scale(var(--s)); padding: 56px 80px 48px;
+    display: none; flex-direction: column; background: var(--paper);
+  }
+  .slide.on { display: flex; }
+  .kicker {
+    font-family: var(--font-family-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--green); margin: 0 0 14px;
+  }
+  h1, h2 { font-family: var(--font-family-display); font-weight: 600; margin: 0 0 20px; line-height: 1.08; letter-spacing: -0.01em; }
+  h1 { font-size: 84px; }
+  h2 { font-size: 48px; }
+  p, li { font-size: 24px; line-height: 1.45; }
+  p { margin: 0 0 16px; max-width: 980px; }
+  ul { margin: 0; padding-left: 28px; }
+  li { margin: 0 0 10px; }
+  li::marker { color: var(--red); }
+  em { font-family: var(--font-family-display); font-size: 1.08em; }
+  code, .mono { font-family: var(--font-family-mono); font-size: 0.86em; }
+  code { background: var(--paper-sunk); padding: 1px 6px; }
+  .muted { color: var(--ink-soft); }
+  .red { color: var(--red-ink); }
+  .lede { font-size: 30px; color: var(--ink-soft); max-width: 900px; }
+  .rule { border: 0; border-top: 2px solid var(--red); width: 96px; margin: 8px 0 28px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; flex: 1; min-height: 0; }
+  .cols.wide-left { grid-template-columns: 1.5fr 1fr; }
+  .box { background: var(--paper-raised); border: 1px solid var(--hairline); padding: 22px 26px; }
+  .box h3 { font-family: var(--font-family-mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 10px; color: var(--ink-soft); }
+  .box p, .box li { font-size: 20px; }
+  .quote { font-family: var(--font-family-display); font-style: italic; font-size: 30px; line-height: 1.35; border-left: 3px solid var(--red); padding-left: 24px; max-width: 980px; }
+  .quote cite { display: block; margin-top: 10px; font-family: var(--font-family-mono); font-style: normal; font-size: 14px; color: var(--ink-soft); }
+  .stat { font-family: var(--font-family-display); font-size: 72px; font-weight: 600; line-height: 1; }
+  .stat + .muted { font-size: 20px; margin-top: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--hairline); font-size: 20px; vertical-align: top; }
+  th { font-family: var(--font-family-mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  .section { justify-content: center; background: var(--ink); color: var(--paper); }
+  .section .kicker { color: var(--red); }
+  .section h1 { font-size: 96px; }
+  .section p { color: var(--hairline); }
+  .chart { flex: 1; min-height: 0; }
+  .chart svg { width: 100%; height: 100%; overflow: visible; }
+  svg text { font-family: var(--font-family-mono); fill: var(--ink-soft); font-size: 12px; }
+  svg .axis path, svg .axis line { stroke: var(--hairline); }
+  svg .label { fill: var(--ink); font-family: var(--font-family-ui); font-size: 15px; }
+  svg .node rect { fill: var(--paper-raised); stroke: var(--hairline-strong); }
+  svg .node.hot rect { fill: var(--red-wash); stroke: var(--red); }
+  svg .node.dark rect { fill: var(--ink); stroke: var(--ink); }
+  svg .node.dark text { fill: var(--paper); }
+  svg .node.dark text.sub { fill: var(--paper-sunk); }
+  svg .node text { fill: var(--ink); font-family: var(--font-family-ui); font-size: 16px; }
+  svg .node text.sub { fill: var(--ink-soft); font-family: var(--font-family-mono); font-size: 11px; }
+  svg .edge { stroke: var(--hairline-strong); stroke-width: 2; fill: none; }
+  svg .edge.no { stroke: var(--red); }
+  svg .edge.yes { stroke: var(--green); }
+  .foot { position: absolute; left: 80px; right: 80px; bottom: 22px; display: flex; justify-content: space-between; font-family: var(--font-family-mono); font-size: 12px; color: var(--ink-soft); letter-spacing: 0.1em; }
+  .section .foot { color: var(--hairline-strong); }
+  .notes { display: none; }
+  body.show-notes .notes {
+    display: block; position: absolute; left: 0; right: 0; bottom: 0; max-height: 40%; overflow: auto;
+    background: var(--paper-sunk); color: var(--ink); border-top: 2px solid var(--red); padding: 14px 80px; font-size: 18px; line-height: 1.4;
+  }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; display: none; background: var(--paper-raised); color: var(--ink);
+    border: 1px solid var(--hairline-strong); padding: 6px 10px; font: 13px var(--font-family-mono);
+  }
+  .help { position: fixed; right: 12px; bottom: 8px; font: 11px var(--font-family-mono); color: var(--ink-soft); opacity: 0.7; }
+  .swatches { display: flex; gap: 6px; }
+  .swatches span { width: 44px; height: 44px; display: inline-block; }
+  @media print { .help { display: none; } }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide">
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+    <svg viewBox="0 0 32 32" width="72" height="72" aria-hidden="true" style="margin-bottom:28px">
+      <rect width="32" height="32" style="fill:var(--ink)" />
+      <rect x="5" y="13" width="2.5" height="6" style="fill:var(--paper-raised)" />
+      <rect x="9" y="9" width="2.5" height="14" style="fill:var(--paper-raised)" />
+      <rect x="13" y="6" width="2.5" height="20" style="fill:var(--red)" />
+      <rect x="13" y="14.75" width="14" height="2.5" style="fill:var(--red)" />
+      <rect x="18" y="9" width="9" height="2.5" style="fill:var(--paper-raised)" />
+      <rect x="18" y="20.5" width="6" height="2.5" style="fill:var(--paper-raised)" />
+    </svg>
+    <p class="kicker">Building Podmaxxer with AI agents</p>
+    <h1>No framework.</h1>
+    <p class="lede">Standards, a spec-ish process, and iteration: what gives the code its structure when Django doesn't.</p>
+  </div>
+  <aside class="notes">Hello. This is how I build software with coding agents now. It's what's on my screen every day, warts and all.</aside>
+</section>
+
+<!-- 2 What it is -->
+<section class="slide">
+  <p class="kicker">The project</p>
+  <h2>Podmaxxer: a personal library that reads for me</h2>
+  <hr class="rule" />
+  <div class="cols wide-left">
+    <div>
+      <ul>
+        <li>Captures podcasts, YouTube, web pages, feeds and books</li>
+        <li>Transcribes, summarises and catalogues them; pulls out techniques, recipes, people</li>
+        <li>Serves it through a CLI, a web app, an MCP server and chat agents</li>
+        <li>Python, FastAPI, SQLite, OpenSearch, React</li>
+      </ul>
+    </div>
+    <div class="box" style="align-self:start">
+      <h3>Live demo</h3>
+      <p>The library, search, a cookbook chapter, and Claude asking Podmaxxer a question over MCP.</p>
+    </div>
+  </div>
+  <aside class="notes">Two minutes in the app. Show the Simple cookbook: a chapter with every recipe in full, then filter search by Recipe and an ingredient.</aside>
+</section>
+
+<!-- 3 The build in commits -->
+<section class="slide">
+  <p class="kicker">The build, in commits</p>
+  <h2>948 commits in 19 days</h2>
+  <div class="chart" id="chart-commits"></div>
+  <p class="muted" style="font-size:16px;margin:6px 0 0">Commits per active day. The spec and standards came first, in July; the real build started on 9 November. Red markers are when a guardrail arrived (slide 15).</p>
+  <aside class="notes">1,007 commits in all, on 26 active days. Note that July is just the spec, standards and a tiny MVP. The real build is the three weeks of November. Hover the bars for numbers.</aside>
+</section>
+
+<!-- 4 What a framework gives you -->
+<section class="slide">
+  <p class="kicker">The twist</p>
+  <h2>First app I didn't start with a framework</h2>
+  <p>A framework does three jobs for you. Without one, the agent needs each written down, and enforced.</p>
+  <table style="margin-top:18px">
+    <tr><th>A framework tells you</th><th>Here it comes from</th><th>Enforced by</th></tr>
+    <tr><td>Where code goes</td><td><code>architecture.md</code>, the layers, ADRs</td><td>import-linter</td></tr>
+    <tr><td>What good looks like</td><td><code>CLAUDE.md</code>, tests, the design system</td><td>pytest, basedpyright, lint rules</td></tr>
+    <tr><td>What's forbidden</td><td>Owner rules: ask before force-push, tool config, spending</td><td>Hooks, permissions, the gate</td></tr>
+  </table>
+  <aside class="notes">This is the spine of the talk. Every guardrail I show maps to one of these three rows.</aside>
+</section>
+
+<!-- 5 Section: day one -->
+<section class="slide section">
+  <p class="kicker">Part 1</p>
+  <h1>Day one: standards before code</h1>
+  <p class="lede" style="color:var(--hairline)">What a senior dev would expect of a new hire, written so an agent reads it every session.</p>
+</section>
+
+<!-- 6 First commit -->
+<section class="slide">
+  <p class="kicker">24 July, before much code existed</p>
+  <h2>What was in the repo on day one</h2>
+  <hr class="rule" />
+  <div class="grid3">
+    <div class="box"><h3>Standing brief</h3><p><code>CLAUDE.md</code> and <code>AGENTS.md</code>: uv only, src layout, a thin CLI, results to stdout and diagnostics to stderr.</p></div>
+    <div class="box"><h3>Design</h3><p>A design spec from a brainstorm, an implementation plan of 19 test-first tasks, and seven ADRs.</p></div>
+    <div class="box"><h3>Enforcement</h3><p>A ruff pre-commit hook, pytest with Whisper and the model faked, and beads for tracking work.</p></div>
+  </div>
+  <p style="margin-top:28px">And one rule that shaped everything after: <em>every stage is checked against and recorded in the state database, so a rerun is cheap and safe.</em></p>
+  <aside class="notes">The idempotency rule is the kind of thing a framework never gives you. It's domain-specific, and it's in CLAUDE.md from the very first commit.</aside>
+</section>
+
+<!-- 7 CLAUDE.md over time -->
+<section class="slide">
+  <p class="kicker">CLAUDE.md</p>
+  <h2>The standing brief grew, then became pointers</h2>
+  <div class="cols wide-left" style="margin-top:8px">
+    <div class="chart" id="chart-claude"></div>
+    <div>
+      <ul>
+        <li>Read at the start of every session</li>
+        <li>Edited 90 times</li>
+        <li>Grew to 331 lines as rules arrived</li>
+        <li>On 24 November it was cut to 137 lines: detail moved into <code>docs/process/</code> and <code>architecture.md</code>, and CLAUDE.md now points at them</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">A long CLAUDE.md costs tokens in every session and buries the rules that matter. With pointers, the agent reads the detail only when it needs it.</aside>
+</section>
+
+<!-- 8 Design system -->
+<section class="slide">
+  <p class="kicker">Design system</p>
+  <h2>One tokens file, three tiers, and a lint rule</h2>
+  <div class="cols wide-left">
+    <div class="chart" id="chart-tokens"></div>
+    <div>
+      <ul>
+        <li><code>tokens.css</code> is the only file allowed a colour literal</li>
+        <li>ESLint and a test fail on <code>#hex</code>, <code>rgb()</code> or <code>bg-red-500</code> anywhere else</li>
+        <li>A contrast test computes WCAG AA for every text pair, in light and dark</li>
+        <li>Storybook shows the foundations</li>
+        <li class="red">This deck loads the same file</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">From my UI brief, 12 November: "Centralised design system and tokens, centralised colour palettes." An agent will happily invent a new grey in every component. The lint rule makes that impossible, so the look stays consistent without me reviewing every class name. Press T to flip the theme: the same names take their dark values.</aside>
+</section>
+
+<!-- 9 Section: process -->
+<section class="slide section">
+  <p class="kicker">Part 2</p>
+  <h1>The spec-ish process</h1>
+  <p class="lede" style="color:var(--hairline)">Talk first, write it down, then build in thin slices.</p>
+</section>
+
+<!-- 10 Idea to merge -->
+<section class="slide">
+  <p class="kicker">From idea to merged code</p>
+  <h2>Every feature takes the same road</h2>
+  <div class="chart" id="chart-flow"></div>
+  <aside class="notes">Small changes skip the spec. Anything big or surprising gets the whole road. The brief is what lets a fresh agent, with no memory, pick the work up.</aside>
+</section>
+
+<!-- 11 Skills -->
+<section class="slide">
+  <p class="kicker">Skills</p>
+  <h2>Packaged know-how, loaded when it applies</h2>
+  <p>A skill is a folder of instructions the agent loads only when the task matches, so it doesn't crowd the context.</p>
+  <table>
+    <tr><th>Skill</th><th>What it makes the agent do</th></tr>
+    <tr><td class="mono">brainstorming</td><td>Ask one question at a time, play back, lay out approaches, then write a design</td></tr>
+    <tr><td class="mono">writing-plans</td><td>Turn the design into small tasks, each with its tests</td></tr>
+    <tr><td class="mono">subagent-driven-development</td><td>One fresh agent per task, reviewed by others</td></tr>
+    <tr><td class="mono">test-driven-development</td><td>Red, green, refactor; no code before a failing test</td></tr>
+    <tr><td class="mono">systematic-debugging</td><td>Find the root cause before proposing a fix</td></tr>
+    <tr><td class="mono">verification-before-completion</td><td>Run the check before saying "done"</td></tr>
+    <tr><td class="mono">layered-diagram <span class="muted">(mine)</span></td><td>Draw the architecture diagrams my way</td></tr>
+  </table>
+  <aside class="notes">Most come from the superpowers plugin. The last is a project skill in .claude/skills. Skills are suggestions the model follows well; for things that must happen, use hooks (part 3).</aside>
+</section>
+
+<!-- 12 Cookbook example -->
+<section class="slide">
+  <p class="kicker">One idea, end to end</p>
+  <h2>"What would happen if I fed it a cookbook?"</h2>
+  <div class="cols">
+    <div>
+      <p class="quote">A "summary" of a recipe is very difficult and we shouldn't even try. Present them as what they are.<cite>Me, in the brainstorm</cite></p>
+      <ul style="margin-top:20px">
+        <li>The brainstorm grew into an architecture review</li>
+        <li>Design spec and ADR 0046, then three epics, each with a brief</li>
+        <li>Slice 1 built by agents, task by task</li>
+      </ul>
+    </div>
+    <div class="grid3" style="grid-template-columns:1fr 1fr;align-content:start">
+      <div><div class="stat">140</div><div class="muted">recipes found in Ottolenghi <em>Simple</em> (the book has 139 "Serves" lines)</div></div>
+      <div><div class="stat">$0.05</div><div class="muted">in model calls for the whole book</div></div>
+      <div><div class="stat">2</div><div class="muted">bugs only real data found: a read timeout, and a search filter</div></div>
+      <div><div class="stat">0</div><div class="muted">recipes missing steps or ingredients</div></div>
+    </div>
+  </div>
+  <aside class="notes">Show the brief in docs/briefs, then the recipe page. The two bugs are in part 4.</aside>
+</section>
+
+<!-- 13 Briefs -->
+<section class="slide">
+  <p class="kicker">Briefs and beads</p>
+  <h2>A cold agent's whole context</h2>
+  <div class="cols">
+    <div>
+      <p>Agents start with no memory. Every epic gets a brief, and every task (a <em>bead</em>) links to it.</p>
+      <ol style="font-size:22px;padding-left:28px">
+        <li>Goal, in the owner's words</li>
+        <li>Where things stand</li>
+        <li>Decisions in force</li>
+        <li>Scope, in order, and non-goals</li>
+        <li>Open questions</li>
+        <li>Risks and known gaps</li>
+        <li>How to start and how to verify</li>
+      </ol>
+    </div>
+    <div class="box" style="align-self:start">
+      <h3>Status log</h3>
+      <p class="mono" style="font-size:15px;line-height:1.6">2026/11/26 20.10 - Not started - brief and beads written; waits for pod-2md<br>2026/11/27 11.35 - In progress - slice 1 merged and deployed; Ottolenghi SIMPLE run: kind cookbook detected, 140 recipes …</p>
+    </div>
+  </div>
+  <aside class="notes">Beads is a git-backed issue tracker built for agents. A SessionStart hook runs "bd prime" so every session begins knowing the workflow and the open work.</aside>
+</section>
+
+<!-- 14 Section: living docs -->
+<section class="slide section">
+  <p class="kicker">Part 3</p>
+  <h1>Docs that can't fall behind</h1>
+  <p class="lede" style="color:var(--hairline)">The agent can skip an instruction. It can't skip a hook.</p>
+</section>
+
+<!-- 15 Raising the bar -->
+<section class="slide">
+  <p class="kicker">Iteration</p>
+  <h2>Raising the bar as it grew</h2>
+  <div class="chart" id="chart-timeline"></div>
+  <aside class="notes">The base was there on day one. Each later guardrail arrived when the project got big enough to need it: types when the codebase grew, living docs on day two of the real build, CI on day five, layers at the restructure.</aside>
+</section>
+
+<!-- 16 Living docs -->
+<section class="slide">
+  <p class="kicker">Living docs</p>
+  <h2>Code and its docs change in the same commit</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><code>requirements.md</code>: numbered requirements, like <code>R-API-56</code></li>
+        <li><code>domain.md</code>, <code>flows.md</code>, <code>architecture.md</code>, <code>GLOSSARY.md</code></li>
+        <li>46 ADRs, so rejected ideas stay rejected</li>
+        <li>A hook blocks the commit if behaviour changed and the docs didn't</li>
+      </ul>
+      <p class="muted" style="font-size:18px;margin-top:16px">Example: the Recipe filter fix amended R-API-56 in the same commit as the code.</p>
+    </div>
+    <div class="chart" id="chart-hook"></div>
+  </div>
+  <aside class="notes">The hook is a Claude Code PreToolUse hook on Bash: it inspects git commit commands, and exits non-zero with a message telling the agent which docs to update. "[docs-unchanged]" in the message is the escape hatch for pure refactors.</aside>
+</section>
+
+<!-- 17 Hooks -->
+<section class="slide">
+  <p class="kicker">Hooks</p>
+  <h2>Four places a check runs whether or not the agent remembers</h2>
+  <table style="margin-top:12px">
+    <tr><th>When</th><th>What runs</th><th>Why</th></tr>
+    <tr><td>Session starts</td><td><code>bd prime</code></td><td>The agent starts knowing the workflow, memories and open work</td></tr>
+    <tr><td>Before a shell command</td><td><code>check_living_docs.py</code></td><td>No behaviour change without the docs</td></tr>
+    <tr><td>git commit</td><td>ruff format and check, ESLint, Prettier</td><td>Style and lint never reach a branch</td></tr>
+    <tr><td>Every push</td><td>CI: the full gate</td><td>The same gate again, on a clean machine</td></tr>
+  </table>
+  <p style="margin-top:20px">And one rule for the agent: <em>never bypass a hook with <code>--no-verify</code>.</em></p>
+  <aside class="notes">The first two are Claude Code hooks in .claude/settings.json. The second two are ordinary git and CI, which help humans too.</aside>
+</section>
+
+<!-- 18 Section: tests -->
+<section class="slide section">
+  <p class="kicker">Part 4</p>
+  <h1>Tests first, and real data second</h1>
+</section>
+
+<!-- 19 Tests over time -->
+<section class="slide">
+  <p class="kicker">Tests</p>
+  <h2>51 tests on day one, 1,859 now</h2>
+  <div class="cols wide-left">
+    <div class="chart" id="chart-tests"></div>
+    <div>
+      <ul>
+        <li>Written before the code, by the TDD skill's rules</li>
+        <li>Hermetic: no network, no real state; yt-dlp, Whisper and the model are faked</li>
+        <li>Every bug gets a failing test first</li>
+        <li>The gate: <code>ruff</code>, <code>basedpyright</code>, <code>pytest</code>, <code>lint-imports</code>, <code>bun run check</code></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Python test functions at the end of each day. Hermetic matters more with agents: several run the suite at once, in different shells.</aside>
+</section>
+
+<!-- 20 Real data -->
+<section class="slide">
+  <p class="kicker">Real data finds what tests don't</p>
+  <h2>Two bugs from one cookbook</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>A chapter took too long</h3>
+      <p>The model streamed a full chapter of recipes for over 300 seconds; a fixed read timeout cut it off.</p>
+      <p class="mono" style="font-size:15px">test_a_long_reply_may_take_as_long_as_the_call_deadline</p>
+      <p>Fix: the read may last until the call's own deadline.</p>
+    </div>
+    <div class="box">
+      <h3>The Recipe filter showed one hit</h3>
+      <p>Recipes on a book's chapter pages didn't count toward the book's "Contains" facet.</p>
+      <p>Fix, with requirement R-API-56 amended in the same commit.</p>
+    </div>
+  </div>
+  <p style="margin-top:22px">Agents only ever touch <em>copies</em> of the real data, so their mistakes cost nothing.</p>
+  <aside class="notes">I found both within an hour of running the real book and fixed them test-first the same day.</aside>
+</section>
+
+<!-- 20b Agents that can see -->
+<section class="slide">
+  <p class="kicker">Agents that can see</p>
+  <h2>A browser in the loop: Playwright and agent-browser</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>The agent drives the real app in a headless browser, on a copy of the database</li>
+        <li>Every UI branch shows screenshots at desktop and phone width, light and dark, as its evidence</li>
+        <li>agent-browser gives the agent the page as an accessibility tree it can click and type into, so it can test a whole flow by clicking through it</li>
+        <li>It reads its own screenshots before it says a page looks right</li>
+      </ul>
+    </div>
+    <div class="box" style="align-self:start">
+      <h3>The UX review, 21 November</h3>
+      <p>19 screens at 1300 px and 400 px, light and dark, above the fold and full page. A keyboard probe of the Inbox. Overflow measured with <code>scrollWidth</code> at 400 px.</p>
+      <h3 style="margin-top:18px">This deck</h3>
+      <p>Rendered in headless Chrome in both themes; the agent found and fixed four layout bugs in its own charts.</p>
+    </div>
+  </div>
+  <aside class="notes">Unit tests can't tell you a page looks wrong; a browser can. Playwright scripts take the screenshots; agent-browser lets the agent explore like a user: snapshot the page, click by reference, fill a form, snapshot again. Both run against a copy of the real data, never the live library.</aside>
+</section>
+
+<!-- 21 Section: structure -->
+<section class="slide section">
+  <p class="kicker">Part 5</p>
+  <h1>The Django moment</h1>
+  <p class="lede" style="color:var(--hairline)">At about 900 commits, the code needed the structure a framework would have handed me.</p>
+</section>
+
+<!-- 22 Layers -->
+<section class="slide">
+  <p class="kicker">Restructure in place</p>
+  <h2>Layers, enforced on every commit</h2>
+  <div class="cols wide-left">
+    <div class="chart" id="chart-layers"></div>
+    <div>
+      <p class="quote" style="font-size:24px">I was not expecting the domain and the model objects and logic to be so scattered.<cite>Me, 26 November</cite></p>
+      <ul style="margin-top:16px">
+        <li>Considered moving to Django; deferred until there are multiple users</li>
+        <li>13 move-only branches, no behaviour change</li>
+        <li>import-linter: a layer may import only those below it</li>
+        <li>"Thick models, the Django way", without Django</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Because the tests, docs and gate were already in place, restructuring the whole codebase took 13 mechanical branches in a day, and the app kept running.</aside>
+</section>
+
+<!-- 23 Agents -->
+<section class="slide">
+  <p class="kicker">Agents doing the work</p>
+  <h2>One fresh agent per task, others to check it</h2>
+  <div class="chart" id="chart-agents"></div>
+  <aside class="notes">Subagents have their own context window, so each task starts clean. Each works in its own git worktree, so several can run at once without trampling each other. A ledger on disk tracks where the plan is.</aside>
+</section>
+
+<!-- 23b Worktrees -->
+<section class="slide">
+  <p class="kicker">Worktrees</p>
+  <h2>Many agents in one repo at once</h2>
+  <div class="cols wide-left">
+    <div style="display:flex;flex-direction:column;min-height:0">
+      <div class="chart" id="chart-worktrees"></div>
+      <p style="margin:0"><span class="stat" style="font-size:56px">95</span> <span class="muted" style="font-size:20px">worktrees on my machine right now</span></p>
+    </div>
+    <div>
+      <ul style="font-size:20px">
+        <li><code>git worktree add</code>: a separate folder and branch per task, sharing one history</li>
+        <li>The live app runs from the main checkout, which agents never edit</li>
+        <li>Split work by files, not by finding, so streams don't conflict</li>
+        <li>Four or five streams at a time; more costs more to integrate than it saves</li>
+        <li>An integration branch is gated before anything reaches <code>main</code></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Round 1 builds the foundations (shared components, tokens, API shapes) in parallel; an integration branch merges and gates them; round 2 branches from the integration branch, not main. And yes, 95 means I should prune more often.</aside>
+</section>
+
+<!-- 24 What I do -->
+<section class="slide">
+  <p class="kicker">Roles</p>
+  <h2>What's left for me</h2>
+  <div class="cols">
+    <div class="box"><h3>I decide</h3><ul><li>What gets built, and why</li><li>Answers to the brainstorm's questions</li><li>Approval of each design</li><li>Whether it looks right in the app</li></ul></div>
+    <div class="box"><h3>The agent must ask first</h3><ul><li>Force-pushes, rewriting history</li><li>Changing tool or sandbox configuration</li><li>Spending: re-running paid model calls at scale</li></ul><p class="muted" style="font-size:18px">Everything else merges once the gate is green.</p></div>
+  </div>
+</section>
+
+<!-- 25 Lessons -->
+<section class="slide">
+  <p class="kicker">Lessons</p>
+  <h2>What I'd copy first</h2>
+  <ul style="margin-top:12px">
+    <li>On day one, write the standards you'd give a new senior hire into <code>CLAUDE.md</code>, and put the linter and tests in a pre-commit hook</li>
+    <li>Before building, brainstorm, write a short design, and split it into small test-first tasks</li>
+    <li>Turn every rule you can into a hook or a lint rule; the agent forgets sentences in a prompt</li>
+    <li>Update the docs in the same commit as the code, because the next agent believes what they say</li>
+    <li>Check its claims: agents say "done" before verifying, and are confidently wrong about what they haven't looked at</li>
+  </ul>
+</section>
+
+<!-- 26 Questions -->
+<section class="slide section">
+  <p class="kicker">Thanks</p>
+  <h1>Questions?</h1>
+  <p class="lede" style="color:var(--hairline)">Everything shown lives in the repo: <span class="mono">CLAUDE.md</span>, <span class="mono">docs/process/</span>, <span class="mono">docs/briefs/</span>, <span class="mono">.claude/</span>.</p>
+</section>
+
+<div class="tip" id="tip"></div>
+<div class="help">← → to move · T theme · N notes</div>
+
+<script>
+// ── Data, from git history (computed 2026-11-30) ────────────────────────────
+const COMMITS = [["2026-07-24",4],["2026-07-25",20],["2026-10-13",6],["2026-10-14",13],["2026-10-16",7],["2026-10-17",1],["2026-10-21",1],["2026-10-22",7],["2026-11-09",13],["2026-11-10",162],["2026-11-11",131],["2026-11-12",126],["2026-11-13",79],["2026-11-14",60],["2026-11-15",37],["2026-11-16",47],["2026-11-17",58],["2026-11-18",8],["2026-11-19",12],["2026-11-20",12],["2026-11-21",2],["2026-11-22",4],["2026-11-24",95],["2026-11-25",14],["2026-11-26",63],["2026-11-27",25]];
+const CLAUDE_LINES = [["2026-07-24",131],["2026-07-25",154],["2026-10-17",160],["2026-10-22",160],["2026-11-09",179],["2026-11-10",226],["2026-11-11",277],["2026-11-12",290],["2026-11-13",302],["2026-11-15",316],["2026-11-17",327],["2026-11-20",331],["2026-11-24",137],["2026-11-27",137]];
+const TESTS = [["2026-07-25",51],["2026-10-22",142],["2026-11-09",223],["2026-11-10",729],["2026-11-11",925],["2026-11-12",1054],["2026-11-13",1276],["2026-11-14",1343],["2026-11-16",1556],["2026-11-17",1625],["2026-11-20",1661],["2026-11-24",1741],["2026-11-26",1832],["2026-11-27",1859]];
+const GUARDRAILS = [
+  ["2026-07-24", "CLAUDE.md, spec, plan, 7 ADRs, ruff hook, beads"],
+  ["2026-10-13", "basedpyright type checking"],
+  ["2026-11-10", "Living docs + their hook; web app with ESLint"],
+  ["2026-11-12", "Design system: tokens and lint rule"],
+  ["2026-11-13", "CI runs the full gate"],
+  ["2026-11-14", "Process docs; five-agent review panel"],
+  ["2026-11-24", "Docs audit; CLAUDE.md becomes pointers"],
+  ["2026-11-26", "import-linter enforces the layers"],
+];
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const parse = d3.timeParse('%Y-%m-%d');
+const fmtDay = d3.timeFormat('%-d %b');
+const tip = document.getElementById('tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = ev.clientX + 14 + 'px'; tip.style.top = ev.clientY + 14 + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+function svgIn(id, w, h) { return d3.select('#' + id).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('preserveAspectRatio', 'xMidYMid meet'); }
+// A bar rounded only at its data end, anchored square to the baseline.
+function bar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function styleAxis(g) { g.attr('class', 'axis'); g.select('.domain').remove(); }
+
+// Boxes and arrows. nodes: {id,x,y,w,h,label,sub,cls}; edges: [from,to,cls,label]
+// A back edge [from,to,cls,label,bend] curves from the bottom (bend > 0) or top (bend < 0).
+function flow(svg, nodes, edges) {
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const mid = svg.node().parentNode.id; // marker ids must be unique across the deck
+  svg.append('defs').selectAll('marker').data(['', 'no', 'yes']).join('marker')
+    .attr('id', d => mid + 'arrow' + d).attr('viewBox', '0 0 10 10').attr('refX', 9).attr('refY', 5)
+    .attr('markerWidth', 7).attr('markerHeight', 7).attr('orient', 'auto-start-reverse')
+    .append('path').attr('d', 'M0,0L10,5L0,10z')
+    .style('fill', d => d === 'no' ? 'var(--red)' : d === 'yes' ? 'var(--green)' : 'var(--hairline-strong)');
+  const edgeAt = (a, b) => {
+    const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    const dx = bx - ax, dy = by - ay;
+    const clip = (n, sx, sy) => { const tx = (n.w / 2) / Math.abs(sx || 1e-9), ty = (n.h / 2) / Math.abs(sy || 1e-9); return Math.min(tx, ty); };
+    const ta = clip(a, dx, dy), tb = clip(b, dx, dy);
+    return [ax + dx * ta, ay + dy * ta, bx - dx * tb * 1.04, by - dy * tb * 1.04];
+  };
+  for (const [f, t, cls = '', label, bend] of edges) {
+    if (bend) {
+      const a = byId[f], b = byId[t], s = Math.sign(bend);
+      const y1 = s > 0 ? a.y + a.h : a.y, y2 = s > 0 ? b.y + b.h + 4 : b.y - 4;
+      const x1 = a.x + a.w / 2, x2 = b.x + b.w / 2;
+      svg.append('path').attr('class', 'edge ' + cls).attr('d', `M${x1},${y1}C${x1},${y1 + bend} ${x2},${y2 + bend} ${x2},${y2}`).attr('marker-end', `url(#${mid}arrow${cls})`);
+      if (label) svg.append('text').attr('x', (x1 + x2) / 2).attr('y', (y1 + y2) / 2 + bend * 0.75 + (s > 0 ? 14 : -4)).attr('text-anchor', 'middle').text(label);
+      continue;
+    }
+    const [x1, y1, x2, y2] = edgeAt(byId[f], byId[t]);
+    svg.append('line').attr('class', 'edge ' + cls).attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2).attr('marker-end', `url(#${mid}arrow${cls})`);
+    if (label) svg.append('text').attr('x', (x1 + x2) / 2 + 8).attr('y', (y1 + y2) / 2 - 6).text(label);
+  }
+  const g = svg.selectAll('g.node').data(nodes).join('g').attr('class', d => 'node ' + (d.cls || '')).attr('transform', d => `translate(${d.x},${d.y})`);
+  g.append('rect').attr('width', d => d.w).attr('height', d => d.h);
+  g.append('text').attr('x', d => d.w / 2).attr('y', d => d.sub ? d.h / 2 - 4 : d.h / 2 + 6).attr('text-anchor', 'middle').text(d => d.label);
+  g.filter(d => d.sub).append('text').attr('class', 'sub').attr('x', d => d.w / 2).attr('y', d => d.h / 2 + 16).attr('text-anchor', 'middle').text(d => d.sub);
+}
+
+// ── Charts ─────────────────────────────────────────────────────────────────
+function commitsChart() {
+  const W = 1120, H = 430, m = { t: 20, r: 10, b: 70, l: 44 };
+  const svg = svgIn('chart-commits', W, H);
+  const data = COMMITS.map(([d, n]) => ({ date: d, n }));
+  const x = d3.scaleBand().domain(data.map(d => d.date)).range([m.l, W - m.r]).paddingInner(0.18);
+  const y = d3.scaleLinear().domain([0, 170]).range([H - m.b, m.t]);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r))).call(styleAxis)
+    .call(g => g.selectAll('line').style('stroke', 'var(--hairline)').style('stroke-dasharray', '2,3'));
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(d => +d.slice(8))).call(styleAxis);
+  // Month groups under the day numbers
+  const months = d3.groups(data, d => d.date.slice(0, 7));
+  for (const [mo, rows] of months) {
+    const x0 = x(rows[0].date), x1 = x(rows.at(-1).date) + x.bandwidth();
+    svg.append('line').attr('x1', x0).attr('x2', x1).attr('y1', H - m.b + 28).attr('y2', H - m.b + 28).style('stroke', 'var(--hairline-strong)');
+    svg.append('text').attr('x', (x0 + x1) / 2).attr('y', H - m.b + 46).attr('text-anchor', 'middle').text(d3.timeFormat('%B')(parse(mo + '-01')));
+  }
+  svg.selectAll('path.b').data(data).join('path').attr('class', 'b')
+    .attr('d', d => bar(x(d.date), y(d.n), x.bandwidth(), y(0) - y(d.n)))
+    .style('fill', 'var(--palette-1)')
+    .on('mousemove', (ev, d) => showTip(ev, `${fmtDay(parse(d.date))}: <b>${d.n}</b> commits`)).on('mouseleave', hideTip);
+  const marks = GUARDRAILS.filter(([d]) => x(d) !== undefined);
+  svg.selectAll('circle.g').data(marks).join('circle').attr('class', 'g')
+    .attr('cx', d => x(d[0]) + x.bandwidth() / 2).attr('cy', H - m.b + 62).attr('r', 5).style('fill', 'var(--red)')
+    .on('mousemove', (ev, d) => showTip(ev, `${fmtDay(parse(d[0]))}: ${d[1]}`)).on('mouseleave', hideTip);
+  svg.append('text').attr('class', 'label').attr('x', x('2026-11-10') + x.bandwidth() + 8).attr('y', y(162) + 14).text('162 on the first full day');
+}
+
+function lineChart(id, rows, { yMax, label, fmt = d => d }) {
+  const W = 700, H = 420, m = { t: 20, r: 20, b: 40, l: 50 };
+  const svg = svgIn(id, W, H);
+  const data = rows.map(([d, v]) => ({ date: d, v }));
+  const x = d3.scalePoint().domain(data.map(d => d.date)).range([m.l, W - m.r]);
+  const y = d3.scaleLinear().domain([0, yMax]).range([H - m.b, m.t]);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r))).call(styleAxis)
+    .call(g => g.selectAll('line').style('stroke', 'var(--hairline)').style('stroke-dasharray', '2,3'));
+  const shown = new Set([data[0].date, data.at(-1).date, '2026-11-09', '2026-11-20']);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(10).tickFormat(d => shown.has(d) ? fmtDay(parse(d)) : '')).call(styleAxis);
+  svg.append('path').datum(data).attr('d', d3.line(d => x(d.date), d => y(d.v))).style('fill', 'none').style('stroke', 'var(--palette-1)').style('stroke-width', 2);
+  svg.selectAll('circle').data(data).join('circle').attr('cx', d => x(d.date)).attr('cy', d => y(d.v)).attr('r', 4.5)
+    .style('fill', 'var(--palette-1)').style('stroke', 'var(--paper)').style('stroke-width', 2)
+    .on('mousemove', (ev, d) => showTip(ev, `${fmtDay(parse(d.date))}: <b>${fmt(d.v)}</b> ${label}`)).on('mouseleave', hideTip);
+  // Wider invisible hit targets
+  svg.selectAll('rect.hit').data(data).join('rect').attr('class', 'hit').attr('x', d => x(d.date) - 14).attr('y', m.t).attr('width', 28).attr('height', H - m.t - m.b)
+    .style('fill', 'transparent').on('mousemove', (ev, d) => showTip(ev, `${fmtDay(parse(d.date))}: <b>${fmt(d.v)}</b> ${label}`)).on('mouseleave', hideTip);
+  return { svg, x, y };
+}
+
+function claudeChart() {
+  const { svg, x, y } = lineChart('chart-claude', CLAUDE_LINES, { yMax: 360, label: 'lines' });
+  svg.append('text').attr('class', 'label').attr('x', x('2026-11-20')).attr('y', y(331) - 12).attr('text-anchor', 'end').text('331 lines');
+  svg.append('text').attr('class', 'label').attr('x', x('2026-11-24') + 8).attr('y', y(137) + 26).text('137: pointers');
+}
+
+function testsChart() {
+  const { svg, x, y } = lineChart('chart-tests', TESTS, { yMax: 2000, label: 'tests', fmt: d3.format(',') });
+  svg.append('text').attr('class', 'label').attr('x', x('2026-11-27')).attr('y', y(1859) - 14).attr('text-anchor', 'end').text('1,859');
+  svg.append('text').attr('class', 'label').attr('x', x('2026-07-25') + 6).attr('y', y(51) - 12).text('51');
+}
+
+function tokensChart() {
+  const W = 700, H = 440;
+  const svg = svgIn('chart-tokens', W, H);
+  const cols = [
+    { title: 'Primitives', x: 20, items: [['--red', 'red'], ['--paper', 'paper'], ['--ink', 'ink'], ['--hairline', 'hairline'], ['--green', 'green']] },
+    { title: 'Semantic', x: 260, items: [['--red', 'action'], ['--paper', 'surface'], ['--ink', 'text'], ['--hairline', 'rule'], ['--green', 'emphasis']] },
+    { title: 'Used as', x: 500, items: [['--red', 'bg-action'], ['--paper', 'bg-surface'], ['--ink', 'text-foreground'], ['--hairline', 'border-rule'], ['--green', 'text-emphasis']] },
+  ];
+  const rowY = i => 62 + i * 58;
+  cols.forEach((c, ci) => {
+    svg.append('text').attr('x', c.x).attr('y', 30).style('font-weight', 600).style('letter-spacing', '0.16em').text(c.title.toUpperCase());
+    c.items.forEach(([v, name], i) => {
+      svg.append('rect').attr('x', c.x).attr('y', rowY(i)).attr('width', 36).attr('height', 36).style('fill', `var(${v})`).style('stroke', 'var(--hairline-strong)');
+      svg.append('text').attr('class', 'label').attr('x', c.x + 46).attr('y', rowY(i) + 23).style('font-family', 'var(--font-family-mono)').style('font-size', '14px').text((ci < 2 ? '--' : '') + name);
+      if (ci < 2) svg.append('line').attr('class', 'edge').attr('x1', c.x + 180).attr('y1', rowY(i) + 18).attr('x2', cols[ci + 1].x - 12).attr('y2', rowY(i) + 18);
+    });
+  });
+  svg.append('text').attr('x', 20).attr('y', 420).text('Light and dark: one name, two values, via CSS light-dark(). Press T.');
+  // The categorical palette, keys 1–8
+  for (let k = 1; k <= 8; k++) svg.append('rect').attr('x', 20 + (k - 1) * 34).attr('y', 380).attr('width', 30).attr('height', 14).style('fill', `var(--palette-${k})`)
+    .on('mousemove', ev => showTip(ev, `--palette-${k}`)).on('mouseleave', hideTip);
+  svg.append('text').attr('x', 300).attr('y', 392).text('--palette-1 … 8: shows and subjects');
+}
+
+function processFlow() {
+  const svg = svgIn('chart-flow', 1120, 470);
+  const w = 180, h = 64;
+  flow(svg, [
+    { id: 'idea', x: 0, y: 40, w: 150, h, label: 'Idea', sub: 'a conversation', cls: 'dark' },
+    { id: 'brain', x: 210, y: 40, w, h, label: 'Brainstorm', sub: 'skill: brainstorming' },
+    { id: 'spec', x: 450, y: 40, w, h, label: 'Design spec + ADR', sub: 'owner approves' },
+    { id: 'plan', x: 690, y: 40, w, h, label: 'Plan', sub: 'skill: writing-plans' },
+    { id: 'brief', x: 930, y: 40, w, h, label: 'Epic + brief', sub: 'beads link to it' },
+    { id: 'wt', x: 930, y: 220, w, h, label: 'Worktree', sub: 'one per task' },
+    { id: 'test', x: 690, y: 220, w, h, label: 'Failing test', sub: 'skill: TDD', cls: 'hot' },
+    { id: 'code', x: 450, y: 220, w, h, label: 'Smallest change', sub: 'make it pass' },
+    { id: 'gate', x: 210, y: 220, w, h, label: 'Gate + living docs', sub: 'hooks enforce' },
+    { id: 'review', x: 210, y: 370, w, h, label: 'Independent review', sub: 'another agent' },
+    { id: 'live', x: 450, y: 370, w, h, label: 'Check on real data', sub: 'copies only' },
+    { id: 'merge', x: 690, y: 370, w, h, label: 'Merge to main', sub: 'gate green', cls: 'dark' },
+  ], [['idea', 'brain'], ['brain', 'spec'], ['spec', 'plan'], ['plan', 'brief'], ['brief', 'wt'], ['wt', 'test'], ['test', 'code'], ['code', 'gate'], ['gate', 'review'], ['review', 'live'], ['live', 'merge']]);
+  svg.append('text').attr('x', 210).attr('y', 330 - 130).text('THE SLICE LOOP').style('font-weight', 600).style('letter-spacing', '0.16em');
+}
+
+function hookFlow() {
+  const svg = svgIn('chart-hook', 520, 440);
+  flow(svg, [
+    { id: 'c', x: 150, y: 0, w: 220, h: 56, label: 'Agent runs git commit', cls: 'dark' },
+    { id: 'h', x: 150, y: 110, w: 220, h: 64, label: 'PreToolUse hook', sub: 'check_living_docs.py' },
+    { id: 'q', x: 150, y: 230, w: 220, h: 64, label: 'Behaviour changed,', sub: 'docs untouched?' },
+    { id: 'no', x: 0, y: 360, w: 220, h: 64, label: 'Blocked', sub: 'told which docs to update', cls: 'hot' },
+    { id: 'ok', x: 300, y: 360, w: 220, h: 64, label: 'Commit proceeds', sub: 'pre-commit: ruff, lint' },
+  ], [['c', 'h'], ['h', 'q'], ['q', 'no', 'no', 'yes'], ['q', 'ok', 'yes', 'no']]);
+}
+
+function timelineChart() {
+  const W = 1120, H = 470, m = { l: 20, r: 20 };
+  const svg = svgIn('chart-timeline', W, H);
+  // Two segments: July on its own, then 9 Oct to 30 Nov, with a break between.
+  const segA = d3.scaleTime().domain([parse('2026-07-20'), parse('2026-07-30')]).range([m.l, 150]);
+  const segB = d3.scaleTime().domain([parse('2026-10-08'), parse('2026-11-30')]).range([200, W - m.r]);
+  const xOf = d => { const t = parse(d); return t < parse('2026-08-01') ? segA(t) : segB(t); };
+  const axisY = 60;
+  svg.append('line').attr('x1', m.l).attr('x2', 150).attr('y1', axisY).attr('y2', axisY).style('stroke', 'var(--hairline-strong)').style('stroke-width', 2);
+  svg.append('line').attr('x1', 200).attr('x2', W - m.r).attr('y1', axisY).attr('y2', axisY).style('stroke', 'var(--hairline-strong)').style('stroke-width', 2);
+  svg.append('text').attr('x', 175).attr('y', axisY + 5).attr('text-anchor', 'middle').text('//');
+  for (const [d, t] of [['2026-07-24', 'July'], ['2026-10-15', 'October'], ['2026-11-01', 'November']]) svg.append('text').attr('x', xOf(d)).attr('y', axisY - 16).attr('text-anchor', 'middle').text(t);
+  const rows = GUARDRAILS.map(([d, t], i) => ({ d, t, i }));
+  // Every guide line first, so every label (with its halo) paints over them.
+  svg.selectAll('line.guide').data(rows).join('line').attr('class', 'guide').attr('x1', r => xOf(r.d)).attr('x2', r => xOf(r.d)).attr('y1', axisY).attr('y2', r => 110 + r.i * 46).style('stroke', 'var(--hairline)');
+  const g = svg.selectAll('g.m').data(rows).join('g').attr('class', 'm');
+  g.append('circle').attr('cx', r => xOf(r.d)).attr('cy', axisY).attr('r', 6).style('fill', r => r.i === 0 ? 'var(--ink)' : 'var(--red)');
+  g.append('circle').attr('cx', r => xOf(r.d)).attr('cy', r => 110 + r.i * 46).attr('r', 4).style('fill', 'var(--ink-soft)');
+  // A surface halo lets labels sit over the guide lines of later markers.
+  g.append('text').attr('class', 'label').attr('x', r => r.i < 2 ? xOf(r.d) + 12 : xOf(r.d) - 12).attr('text-anchor', r => r.i < 2 ? 'start' : 'end')
+    .style('paint-order', 'stroke').style('stroke', 'var(--paper)').style('stroke-width', 8).style('stroke-linejoin', 'round')
+    .attr('y', r => 115 + r.i * 46).text(r => `${fmtDay(parse(r.d))}: ${r.t}`).style('font-weight', r => r.i === 0 ? 600 : 400);
+}
+
+function layersChart() {
+  const W = 640, H = 470;
+  const svg = svgIn('chart-layers', W, H);
+  const layers = [['cli'], ['serve'], ['workers', 'quality'], ['ingest'], ['cms'], ['plugins'], ['platform'], ['state'], ['config'], ['core']];
+  const rh = 38, gap = 6, top = 10;
+  layers.forEach((names, i) => {
+    const y = top + i * (rh + gap), w = (W - 120 - (names.length - 1) * 6) / names.length;
+    names.forEach((n, j) => {
+      const x = 0 + j * (w + 6);
+      svg.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', rh)
+        .style('fill', i === layers.length - 1 ? 'var(--ink)' : 'var(--paper-raised)').style('stroke', 'var(--hairline-strong)');
+      svg.append('text').attr('class', 'label').attr('x', x + w / 2).attr('y', y + rh / 2 + 5).attr('text-anchor', 'middle')
+        .style('font-family', 'var(--font-family-mono)').style('fill', i === layers.length - 1 ? 'var(--paper)' : 'var(--ink)').text(n);
+    });
+  });
+  const x = W - 90;
+  svg.append('line').attr('x1', x).attr('x2', x).attr('y1', top + 4).attr('y2', top + layers.length * (rh + gap) - gap - 10).attr('class', 'edge').style('stroke', 'var(--red)')
+    .attr('marker-end', null);
+  svg.append('path').attr('d', `M${x - 7},${top + layers.length * (rh + gap) - gap - 18}L${x},${top + layers.length * (rh + gap) - gap - 4}L${x + 7},${top + layers.length * (rh + gap) - gap - 18}Z`).style('fill', 'var(--red)');
+  svg.append('text').attr('x', x + 14).attr('y', 30).text('imports');
+  svg.append('text').attr('x', x + 14).attr('y', 46).text('point');
+  svg.append('text').attr('x', x + 14).attr('y', 62).text('down only');
+  svg.append('text').attr('x', x + 14).attr('y', H - 40).text('core is');
+  svg.append('text').attr('x', x + 14).attr('y', H - 24).text('pure');
+}
+
+function agentsFlow() {
+  const svg = svgIn('chart-agents', 1120, 470);
+  const w = 166, h = 72, y = 180, x = i => i * 190;
+  flow(svg, [
+    { id: 'me', x: x(0), y, w, h, label: 'Me', sub: 'approve the plan', cls: 'dark' },
+    { id: 'ctl', x: x(1), y, w, h, label: 'Controller', sub: 'main session, ledger' },
+    { id: 'imp', x: x(2), y, w, h, label: 'Implementer', sub: 'own worktree, TDD' },
+    { id: 'spec', x: x(3), y, w, h, label: 'Spec reviewer', sub: 'built the task?' },
+    { id: 'code', x: x(4), y, w, h, label: 'Code reviewer', sub: 'built it well?' },
+    { id: 'gate', x: x(5), y, w, h, label: 'Gate, merge', sub: 'main', cls: 'hot' },
+  ], [['me', 'ctl'], ['ctl', 'imp'], ['imp', 'spec'], ['spec', 'code'], ['code', 'gate'],
+      ['spec', 'imp', 'no', 'fix', -70], ['code', 'imp', 'no', 'fix', -130], ['gate', 'ctl', '', 'next task', 120]]);
+  svg.append('text').attr('x', x(2) + w / 2).attr('y', y + h + 22).attr('text-anchor', 'middle').text('fresh context each time');
+}
+
+// Two rounds of parallel streams, each merged on an integration branch, then main.
+function worktreesChart() {
+  const W = 700, H = 280, MAIN = 30, INTEG = 80, lane = i => 130 + i * 36;
+  const svg = svgIn('chart-worktrees', W, H);
+  const path = (d, colour, w = 2) => svg.append('path').attr('d', d).style('fill', 'none').style('stroke', colour).style('stroke-width', w);
+  const bend = (x1, y1, x2, y2) => `M${x1},${y1}C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+  const dot = (x, y, colour, r = 6) => svg.append('circle').attr('cx', x).attr('cy', y).attr('r', r).style('fill', colour).style('stroke', 'var(--paper)').style('stroke-width', 2);
+  const label = (x, y, t, anchor = 'start') => svg.append('text').attr('x', x).attr('y', y).attr('text-anchor', anchor).text(t);
+  // Streams first, so the main and integration lines sit on top.
+  [0, 1, 2, 3].forEach(i => {
+    const c1 = `var(--palette-${i + 1})`, c2 = `var(--palette-${i + 5})`, y = lane(i);
+    path(bend(40, MAIN, 80, y) + `H230` + bend(230, y, 270, INTEG).replace('M230,' + y, ''), c1);
+    path(bend(310, INTEG, 350, y) + `H520` + bend(520, y, 560, INTEG).replace('M520,' + y, ''), c2);
+    dot(230, y, c1, 4); dot(520, y, c2, 4);
+  });
+  path(`M20,${MAIN}H${W - 10}`, 'var(--ink)', 3);
+  path(bend(210, MAIN, 250, INTEG) + `H600` + bend(600, INTEG, 640, MAIN).replace('M600,' + INTEG, ''), 'var(--red)', 3);
+  dot(40, MAIN, 'var(--ink)'); dot(640, MAIN, 'var(--ink)', 8);
+  dot(270, INTEG, 'var(--red)', 8); dot(560, INTEG, 'var(--red)', 8);
+  label(20, MAIN - 12, 'main: the live checkout');
+  label(640, MAIN - 12, 'merge', 'middle');
+  label(270, INTEG - 14, 'gate', 'middle');
+  label(560, INTEG - 14, 'gate + data copy', 'middle');
+  label(415, INTEG - 14, 'integration branch', 'middle');
+  label(80, lane(0) - 12, 'round 1');
+  label(350, lane(0) - 12, 'round 2');
+}
+
+// ── Deck ───────────────────────────────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+slides.forEach((s, i) => {
+  if (!s.classList.contains('slide')) return;
+  const f = document.createElement('div'); f.className = 'foot';
+  f.innerHTML = `<span>PODMAXXER · NO FRAMEWORK</span><span>${i + 1} / ${slides.length}</span>`;
+  s.appendChild(f);
+});
+let cur = 0;
+function go(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('on', i === cur));
+  history.replaceState(null, '', '#' + (cur + 1));
+  hideTip();
+}
+function fit() { document.documentElement.style.setProperty('--s', Math.min(innerWidth / 1280, innerHeight / 720)); }
+addEventListener('resize', fit);
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) go(cur + 1);
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) go(cur - 1);
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(slides.length - 1);
+  else if (e.key.toLowerCase() === 'n') document.body.classList.toggle('show-notes');
+  else if (e.key.toLowerCase() === 't') {
+    const root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = root.classList.contains('dark') || (!root.classList.contains('light') && dark);
+    root.classList.remove('light', 'dark'); root.classList.add(isDark ? 'light' : 'dark');
+  }
+});
+fit();
+for (const f of [commitsChart, claudeChart, tokensChart, processFlow, hookFlow, timelineChart, testsChart, layersChart, agentsFlow, worktreesChart]) {
+  try { f(); } catch (err) { console.error(f.name, err); }
+}
+go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
