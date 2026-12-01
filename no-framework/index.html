@@ -249,22 +249,21 @@
   <aside class="notes">Superpowers does most of the heavy lifting. Brainstorming asks me one question at a time and won't build anything until I've approved a design; TDD means no code before a failing test; verification means it has to run the check before it's allowed to say "done". Ponytail is the lazy senior dev on my shoulder: it gets switched on at the start of every session and keeps pushing for the smallest change. On 24 November I ran a docs audit with Matt Pocock's writing-for-agents and domain-modeling skills plus ponytail-audit, five readers in parallel. Humanizer is why these slides don't read like a press release. The last one is mine, a project skill in .claude/skills, checked into the repo so every agent gets it. The model follows skills pretty well, but they're still suggestions. For anything that has to happen, you want hooks, which is part 3.</aside>
 </section>
 
-<!-- 11b MCP -->
+<!-- 11b Plugins and MCP -->
 <section class="slide">
-  <p class="kicker">MCP</p>
-  <h2>Plugs for the agent, and the one I built</h2>
-  <div class="cols wide-left">
+  <p class="kicker">Plugins and MCP servers</p>
+  <h2>What's plugged into my Claude Code</h2>
+  <div class="cols">
     <div class="chart" id="chart-mcp"></div>
     <div>
       <ul style="font-size:20px">
-        <li>MCP is a standard plug: a server offers tools, and any agent can call them</li>
-        <li>Podmaxxer is one: 31 tools, from <code>search_library</code> to <code>set_technique_status</code></li>
-        <li>It's the only way any agent reaches the library, Claude Code and my own chat agents alike (ADR 0028)</li>
-        <li>While building, the agent barely used MCP: 9 calls out of 31,671. It already speaks <code>git</code>, <code>gh</code>, <code>bd</code> and <code>uv</code></li>
+        <li>Six plugins: superpowers, Matt Pocock's skills, ponytail, humanizer, Slack, and a work plugin just for this project</li>
+        <li>MCP servers come from the project's config (Podmaxxer), a plugin (Slack), and my claude.ai account's connectors (GitHub, Context7, Google Docs and more)</li>
+        <li>36 configured, 12 signed in, 2 used here: 9 calls out of 31,671</li>
       </ul>
     </div>
   </div>
-  <aside class="notes">The surprising number: across every session on this project, 31,671 tool calls, 25,102 of them shell commands, and only 9 MCP calls, 7 to Podmaxxer itself and 2 to GitHub. If a good CLI exists, the agent just uses it. Where MCP earns its keep is the other direction: Podmaxxer is a server, so when I start a task in Claude Code I can ask what my own library says about it, with find_techniques. The chat in the web app uses exactly the same tools over HTTP at /mcp/, and the server makes no model calls of its own. Write tools like setting a technique's status return the previous value, so anything an agent does can be undone.</aside>
+  <aside class="notes">Plugins are how you share a setup: superpowers, ponytail and humanizer came from their authors' marketplaces, and the work one sits in settings.local.json so it only loads here. The MCP list looks huge because my claude.ai account brings every connector the org has set up, most of them waiting for a sign-in. Claude Code only loads a tool's full definition when it's needed, so the unused ones cost very little. The honest number: across every session on this project, 31,671 tool calls, 25,102 of them shell commands, and 9 MCP calls, 7 to Podmaxxer and 2 to GitHub. If there's a decent CLI, the agent just uses it. Context7 is the one I'd point you at first: current docs for whatever library you're using.</aside>
 </section>
 
 <!-- 12 Cookbook example -->
@@ -828,17 +827,30 @@ function panelChart() {
   ]);
 }
 
-// Agents on the left reach the library only through Podmaxxer's MCP server.
+// Every MCP server this Claude Code setup knows about, one square each, by state.
 function mcpChart() {
-  const svg = svgIn('chart-mcp', 700, 420);
-  flow(svg, [
-    { id: 'cc', x: 0, y: 30, w: 190, h: 64, label: 'Claude Code', sub: 'stdio: podmaxxer mcp' },
-    { id: 'chat', x: 0, y: 178, w: 190, h: 64, label: 'Chat in the web app', sub: 'Agno team, HTTP /mcp/' },
-    { id: 'ui', x: 0, y: 326, w: 190, h: 64, label: 'Agent UI', sub: 'same endpoint' },
-    { id: 'mcp', x: 270, y: 162, w: 170, h: 96, label: 'MCP server', sub: '31 tools, no model calls', cls: 'hot' },
-    { id: 'lib', x: 520, y: 100, w: 170, h: 64, label: 'Library', sub: 'SQLite, Markdown' },
-    { id: 'search', x: 520, y: 256, w: 170, h: 64, label: 'Search', sub: 'OpenSearch' },
-  ], [['cc', 'mcp'], ['chat', 'mcp'], ['ui', 'mcp'], ['mcp', 'lib'], ['mcp', 'search']]);
+  const W = 480, H = 400, size = 34, gap = 6, perRow = 12;
+  const svg = svgIn('chart-mcp', W, H);
+  const groups = [
+    { n: 2, label: 'used on this project', note: 'Podmaxxer, GitHub', fill: 'var(--red)' },
+    { n: 10, label: 'signed in, not used here', note: 'Context7, Slack, Google Docs, Mermaid…', fill: 'var(--palette-1)' },
+    { n: 24, label: 'waiting for a sign-in', note: 'org connectors', fill: 'var(--hairline)' },
+  ];
+  let i = 0;
+  groups.forEach(g => {
+    for (let k = 0; k < g.n; k++, i++) {
+      const x = (i % perRow) * (size + gap), y = 20 + Math.floor(i / perRow) * (size + gap);
+      svg.append('rect').attr('x', x).attr('y', y).attr('width', size).attr('height', size).attr('rx', 3)
+        .style('fill', g.fill).on('mousemove', ev => showTip(ev, `${g.label}: ${g.n}`)).on('mouseleave', hideTip);
+    }
+  });
+  svg.append('text').attr('class', 'label').attr('x', 0).attr('y', 10).style('font-family', 'var(--font-family-mono)').style('font-size', '13px').text('36 MCP SERVERS');
+  groups.forEach((g, j) => {
+    const y = 200 + j * 64;
+    svg.append('rect').attr('x', 0).attr('y', y).attr('width', 18).attr('height', 18).attr('rx', 3).style('fill', g.fill);
+    svg.append('text').attr('class', 'label').attr('x', 30).attr('y', y + 14).text(`${g.n} ${g.label}`);
+    svg.append('text').attr('x', 30).attr('y', y + 36).text(g.note);
+  });
 }
 
 // ── Deck ───────────────────────────────────────────────────────────────────
