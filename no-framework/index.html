@@ -470,6 +470,24 @@
   <aside class="notes">Round 1 builds the foundations in parallel: shared components, tokens, API shapes. An integration branch merges and gates them, and round 2 branches from that, not from main. And yes, 95 means I should prune more often.</aside>
 </section>
 
+<!-- 23c Review panel -->
+<section class="slide">
+  <p class="kicker">The review panel</p>
+  <h2>Five reviewers, and none of them is me</h2>
+  <div class="cols wide-left">
+    <div class="chart" id="chart-panel"></div>
+    <div>
+      <ul style="font-size:20px">
+        <li>Every so often, five read-only agents go over the whole app, one lens each</li>
+        <li>Every finding needs evidence: a screenshot, a repro on a database copy, or a failing test. Taste doesn't count</li>
+        <li>Each review starts by checking whether the last one's findings got fixed</li>
+        <li>I read one summary, say "all the high ones, except X", and it becomes beads</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Seven app reviews between 11 and 21 November (the five-lens panel settled down on the 14th), plus a docs audit on the 24th, and over 400 findings with ids by now. Each finding gets an id, a severity, the file and line or the page, and a concrete failing scenario, like P24: "Books don't connect to the shows". The accepted ones go under the epic that owns the area. There's deliberately no "review follow-ups" epic, because a catch-all turns into a graveyard. The best ones aren't bugs: the 21 November review told me the try-this loop I'd built was completely unused, zero technique marks, and that my own reading was falling off. Hard to argue with your own data.</aside>
+</section>
+
 <!-- 24 What I do -->
 <section class="slide">
   <p class="kicker">So what do I actually do?</p>
@@ -774,6 +792,24 @@ function worktreesChart() {
   label(350, lane(0) - 12, 'round 2');
 }
 
+// Five reviewers report to one summary; I triage it into beads; the build is checked next time.
+function panelChart() {
+  const svg = svgIn('chart-panel', 700, 440);
+  const lenses = ['Product owner', 'Usability', 'Design', 'Back end', 'Front end'];
+  const nodes = lenses.map((label, i) => ({ id: 'r' + i, x: 0, y: 8 + i * 62, w: 170, h: 46, label }));
+  nodes.push(
+    { id: 'sum', x: 250, y: 132, w: 160, h: 64, label: 'One summary', sub: 'fix first: ten' },
+    { id: 'me', x: 500, y: 132, w: 150, h: 64, label: 'Me', sub: 'accept or skip', cls: 'dark' },
+    { id: 'beads', x: 500, y: 352, w: 150, h: 64, label: 'Beads', sub: 'under topic epics' },
+    { id: 'build', x: 250, y: 352, w: 160, h: 64, label: 'Parallel build', sub: 'worktrees', cls: 'hot' },
+  );
+  flow(svg, nodes, [
+    ...lenses.map((_, i) => ['r' + i, 'sum']),
+    ['sum', 'me'], ['me', 'beads'], ['beads', 'build'],
+    ['build', 'r4', '', 'next review checks it'],
+  ]);
+}
+
 // ── Deck ───────────────────────────────────────────────────────────────────
 const slides = [...document.querySelectorAll('.slide')];
 slides.forEach((s, i) => {
@@ -804,7 +840,7 @@ addEventListener('keydown', e => {
   }
 });
 fit();
-for (const f of [commitsChart, claudeChart, tokensChart, processFlow, hookFlow, timelineChart, testsChart, layersChart, agentsFlow, worktreesChart]) {
+for (const f of [commitsChart, claudeChart, tokensChart, processFlow, hookFlow, timelineChart, testsChart, layersChart, agentsFlow, worktreesChart, panelChart]) {
   try { f(); } catch (err) { console.error(f.name, err); }
 }
 go((parseInt(location.hash.slice(1), 10) || 1) - 1);
